@@ -31,7 +31,21 @@ export function createTaskRepository(db: Db) {
      RETURNING *`,
   );
 
+  const selectAll = db.prepare<[], TaskRow>(
+    "SELECT * FROM tasks ORDER BY created_at DESC, id DESC",
+  );
+  const selectById = db.prepare<[number], TaskRow>("SELECT * FROM tasks WHERE id = ?");
+
   return {
+    list(): Task[] {
+      return selectAll.all().map(toTask);
+    },
+
+    findById(id: number): Task | undefined {
+      const row = selectById.get(id);
+      return row ? toTask(row) : undefined;
+    },
+
     create(input: CreateTaskInput): Task {
       const now = new Date().toISOString();
       const row = insert.get(

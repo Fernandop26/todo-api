@@ -24,3 +24,7 @@ export interface Task {
   createdAt: string;
   updatedAt: string;
 }
+
+export const idParamSchema = z.object({
+  id: z.coerce.number().int().positive(),
+});

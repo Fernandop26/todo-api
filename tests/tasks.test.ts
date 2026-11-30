@@ -58,3 +58,52 @@ describe("POST /tasks", () => {
     expect(res.body.error.message).toBe("Validation failed");
   });
 });
+
+const createTask = async (body: Record<string, unknown> = { title: "Task" }) =>
+  (await request(app).post("/tasks").send(body)).body;
+
+describe("GET /tasks", () => {
+  it("returns an empty list when there are no tasks", async () => {
+    const res = await request(app).get("/tasks");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+  });
+
+  it("returns tasks newest first", async () => {
+    await createTask({ title: "first" });
+    await createTask({ title: "second" });
+
+    const res = await request(app).get("/tasks");
+
+    expect(res.status).toBe(200);
+    expect(res.body.map((t: { title: string }) => t.title)).toEqual([
+      "second",
+      "first",
+    ]);
+  });
+});
+
+describe("GET /tasks/:id", () => {
+  it("returns the task", async () => {
+    const created = await createTask({ title: "Read" });
+
+    const res = await request(app).get(`/tasks/${created.id}`);
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual(created);
+  });
+
+  it("responds 404 when the task does not exist", async () => {
+    const res = await request(app).get("/tasks/999");
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: { message: "Task 999 not found" } });
+  });
+
+  it.each(["abc", "0", "-1", "1.5"])("responds 400 for invalid id %s", async (id) => {
+    const res = await request(app).get(`/tasks/${id}`);
+
+    expect(res.status).toBe(400);
+  });
+});
