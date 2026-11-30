@@ -1,6 +1,6 @@
 import request from "supertest";
 import type { Express } from "express";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { createApp } from "../src/app.js";
 import { createDb } from "../src/db.js";
 
@@ -105,5 +105,93 @@ describe("GET /tasks/:id", () => {
     const res = await request(app).get(`/tasks/${id}`);
 
     expect(res.status).toBe(400);
+  });
+});
+
+describe("PATCH /tasks/:id", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("updates only the given fields", async () => {
+    const created = await createTask({ title: "Old", description: "keep me" });
+
+    const res = await request(app)
+      .patch(`/tasks/${created.id}`)
+      .send({ title: "  New  " });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({
+      id: created.id,
+      title: "New",
+      description: "keep me",
+      completed: false,
+      priority: "medium",
+    });
+  });
+
+  it("marks a task as completed and changes its priority", async () => {
+    const created = await createTask();
+
+    const res = await request(app)
+      .patch(`/tasks/${created.id}`)
+      .send({ completed: true, priority: "low" });
+
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ completed: true, priority: "low" });
+  });
+
+  it("clears the description when set to null", async () => {
+    const created = await createTask({ title: "T", description: "temp" });
+
+    const res = await request(app)
+      .patch(`/tasks/${created.id}`)
+      .send({ description: null });
+
+    expect(res.body.description).toBeNull();
+  });
+
+  it("bumps updatedAt but keeps createdAt", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-01-01T10:00:00.000Z"));
+    const created = await createTask();
+
+    vi.setSystemTime(new Date("2026-01-02T10:00:00.000Z"));
+    const res = await request(app)
+      .patch(`/tasks/${created.id}`)
+      .send({ completed: true });
+
+    expect(res.body.createdAt).toBe("2026-01-01T10:00:00.000Z");
+    expect(res.body.updatedAt).toBe("2026-01-02T10:00:00.000Z");
+  });
+
+  it("persists the changes", async () => {
+    const created = await createTask();
+    await request(app).patch(`/tasks/${created.id}`).send({ completed: true });
+
+    const res = await request(app).get(`/tasks/${created.id}`);
+
+    expect(res.body.completed).toBe(true);
+  });
+
+  it.each([
+    ["empty body", {}],
+    ["blank title", { title: " " }],
+    ["non-boolean completed", { completed: "yes" }],
+    ["invalid priority", { priority: "urgent" }],
+    ["unknown field", { owner: "me" }],
+  ])("rejects %s with 400", async (_case, body) => {
+    const created = await createTask();
+
+    const res = await request(app).patch(`/tasks/${created.id}`).send(body);
+
+    expect(res.status).toBe(400);
+  });
+
+  it("responds 404 when the task does not exist", async () => {
+    const res = await request(app).patch("/tasks/999").send({ completed: true });
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: { message: "Task 999 not found" } });
   });
 });

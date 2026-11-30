@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { NotFoundError } from "../errors.js";
 import type { TaskRepository } from "./task.repository.js";
-import { createTaskSchema, idParamSchema } from "./task.schema.js";
+import { createTaskSchema, idParamSchema, updateTaskSchema } from "./task.schema.js";
 
 export function createTaskRouter(repo: TaskRepository): Router {
   const router = Router();
@@ -20,6 +20,14 @@ export function createTaskRouter(repo: TaskRepository): Router {
   router.post("/", (req, res) => {
     const input = createTaskSchema.parse(req.body);
     res.status(201).json(repo.create(input));
+  });
+
+  router.patch("/:id", (req, res) => {
+    const { id } = idParamSchema.parse(req.params);
+    const input = updateTaskSchema.parse(req.body);
+    const task = repo.update(id, input);
+    if (!task) throw new NotFoundError(`Task ${id} not found`);
+    res.json(task);
   });
 
   return router;

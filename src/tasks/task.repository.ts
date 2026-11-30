@@ -1,5 +1,5 @@
 import type { Db } from "../db.js";
-import type { CreateTaskInput, Priority, Task } from "./task.schema.js";
+import type { CreateTaskInput, Priority, Task, UpdateTaskInput } from "./task.schema.js";
 
 /** Row shape as stored in SQLite (snake_case, 0/1 booleans). */
 interface TaskRow {
@@ -36,6 +36,16 @@ export function createTaskRepository(db: Db) {
   );
   const selectById = db.prepare<[number], TaskRow>("SELECT * FROM tasks WHERE id = ?");
 
+  const updateRow = db.prepare<
+    [string, string | null, 0 | 1, Priority, string, number],
+    TaskRow
+  >(
+    `UPDATE tasks
+     SET title = ?, description = ?, completed = ?, priority = ?, updated_at = ?
+     WHERE id = ?
+     RETURNING *`,
+  );
+
   return {
     list(): Task[] {
       return selectAll.all().map(toTask);
@@ -54,6 +64,30 @@ export function createTaskRepository(db: Db) {
         input.priority ?? "medium",
         now,
         now,
+      );
+      return toTask(row!);
+    },
+
+    /** Applies a partial update. Returns undefined if the task does not exist. */
+    update(id: number, input: UpdateTaskInput): Task | undefined {
+      const current = selectById.get(id);
+      if (!current) return undefined;
+
+      const merged = {
+        title: input.title ?? current.title,
+        description:
+          input.description !== undefined ? input.description : current.description,
+        completed:
+          input.completed !== undefined ? (input.completed ? 1 : 0) : current.completed,
+        priority: input.priority ?? current.priority,
+      };
+      const row = updateRow.get(
+        merged.title,
+        merged.description,
+        merged.completed,
+        merged.priority,
+        new Date().toISOString(),
+        id,
       );
       return toTask(row!);
     },

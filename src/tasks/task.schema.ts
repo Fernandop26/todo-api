@@ -28,3 +28,16 @@ export interface Task {
 export const idParamSchema = z.object({
   id: z.coerce.number().int().positive(),
 });
+
+export const updateTaskSchema = z
+  .strictObject({
+    title,
+    description,
+    completed: z.boolean(),
+    priority,
+  })
+  .partial()
+  .refine((input) => Object.keys(input).length > 0, {
+    message: "At least one field must be provided",
+  });
+export type UpdateTaskInput = z.infer<typeof updateTaskSchema>;
