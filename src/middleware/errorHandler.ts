@@ -1,0 +1,38 @@
+import type { ErrorRequestHandler, RequestHandler } from "express";
+import { ZodError } from "zod";
+import { NotFoundError } from "../errors.js";
+
+/** Catch-all for requests that matched no route. */
+export const notFoundHandler: RequestHandler = (_req, res) => {
+  res.status(404).json({ error: { message: "Route not found" } });
+};
+
+/** Translates thrown errors into uniform JSON responses. */
+export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+  if (err instanceof ZodError) {
+    res.status(400).json({
+      error: {
+        message: "Validation failed",
+        details: err.issues.map((issue) => ({
+          path: issue.path.join("."),
+          message: issue.message,
+        })),
+      },
+    });
+    return;
+  }
+
+  if (err instanceof NotFoundError) {
+    res.status(404).json({ error: { message: err.message } });
+    return;
+  }
+
+  if (err?.type === "entity.parse.failed") {
+    res.status(400).json({ error: { message: "Malformed JSON body" } });
+    return;
+  }
+
+  // Unexpected error: log details server-side, never leak them to the client.
+  console.error(err);
+  res.status(500).json({ error: { message: "Internal server error" } });
+};
