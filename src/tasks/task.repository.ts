@@ -46,6 +46,8 @@ export function createTaskRepository(db: Db) {
      RETURNING *`,
   );
 
+  const deleteRow = db.prepare<[number]>("DELETE FROM tasks WHERE id = ?");
+
   return {
     list(): Task[] {
       return selectAll.all().map(toTask);
@@ -90,6 +92,11 @@ export function createTaskRepository(db: Db) {
         id,
       );
       return toTask(row!);
+    },
+
+    /** Returns true if a task was deleted, false if it did not exist. */
+    remove(id: number): boolean {
+      return deleteRow.run(id).changes > 0;
     },
   };
 }

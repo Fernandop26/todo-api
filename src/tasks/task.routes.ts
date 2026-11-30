@@ -30,5 +30,11 @@ export function createTaskRouter(repo: TaskRepository): Router {
     res.json(task);
   });
 
+  router.delete("/:id", (req, res) => {
+    const { id } = idParamSchema.parse(req.params);
+    if (!repo.remove(id)) throw new NotFoundError(`Task ${id} not found`);
+    res.status(204).end();
+  });
+
   return router;
 }

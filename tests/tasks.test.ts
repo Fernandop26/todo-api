@@ -195,3 +195,38 @@ describe("PATCH /tasks/:id", () => {
     expect(res.body).toEqual({ error: { message: "Task 999 not found" } });
   });
 });
+
+describe("DELETE /tasks/:id", () => {
+  it("deletes the task and responds 204 with no body", async () => {
+    const created = await createTask();
+
+    const res = await request(app).delete(`/tasks/${created.id}`);
+
+    expect(res.status).toBe(204);
+    expect(res.text).toBe("");
+    expect((await request(app).get(`/tasks/${created.id}`)).status).toBe(404);
+  });
+
+  it("only deletes the requested task", async () => {
+    const keep = await createTask({ title: "keep" });
+    const drop = await createTask({ title: "drop" });
+
+    await request(app).delete(`/tasks/${drop.id}`);
+
+    const res = await request(app).get("/tasks");
+    expect(res.body).toEqual([keep]);
+  });
+
+  it("responds 404 when the task does not exist", async () => {
+    const res = await request(app).delete("/tasks/999");
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ error: { message: "Task 999 not found" } });
+  });
+
+  it("responds 400 for an invalid id", async () => {
+    const res = await request(app).delete("/tasks/abc");
+
+    expect(res.status).toBe(400);
+  });
+});
