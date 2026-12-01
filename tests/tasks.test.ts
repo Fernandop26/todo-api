@@ -100,12 +100,6 @@ describe("GET /tasks/:id", () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: { message: "Task 999 not found" } });
   });
-
-  it.each(["abc", "0", "-1", "1.5"])("responds 400 for invalid id %s", async (id) => {
-    const res = await request(app).get(`/tasks/${id}`);
-
-    expect(res.status).toBe(400);
-  });
 });
 
 describe("PATCH /tasks/:id", () => {
@@ -223,10 +217,42 @@ describe("DELETE /tasks/:id", () => {
     expect(res.status).toBe(404);
     expect(res.body).toEqual({ error: { message: "Task 999 not found" } });
   });
+});
 
-  it("responds 400 for an invalid id", async () => {
-    const res = await request(app).delete("/tasks/abc");
+// GET, PATCH and DELETE share idParamSchema; test all three so a regression
+// in any one of them is caught.
+describe.each([
+  ["GET", (id: string) => request(app).get(`/tasks/${id}`)],
+  ["PATCH", (id: string) => request(app).patch(`/tasks/${id}`).send({ completed: true })],
+  ["DELETE", (id: string) => request(app).delete(`/tasks/${id}`)],
+])("%s /tasks/:id with an invalid id", (_method, send) => {
+  const validationError = (message: string) => ({
+    error: { message: "Validation failed", details: [{ path: "id", message }] },
+  });
+
+  it.each([
+    ["abc"],
+    ["0"],
+    ["-1"],
+    ["1.5"],
+    ["007"], // leading zeros: one canonical form per id
+    ["1e3"], // Number() would read it as 1000
+    ["0x10"], // Number() would read it as 16
+    ["%207%20"], // " 7 ": Number() would trim it to 7
+  ])("responds 400 for %s", async (id) => {
+    const res = await send(id);
 
     expect(res.status).toBe(400);
+    expect(res.body).toEqual(validationError("id must be a positive integer"));
+  });
+
+  it.each([
+    ["9007199254740992"], // Number.MAX_SAFE_INTEGER + 1
+    ["99999999999999999999"],
+  ])("responds 400 with a specific message for too large id %s", async (id) => {
+    const res = await send(id);
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(validationError("id is too large"));
   });
 });
