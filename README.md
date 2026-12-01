@@ -95,7 +95,7 @@ Unknown fields are rejected, and a `PATCH` body must contain at least one field.
 | `completed` | `true` or `false` (exactly, lowercase) | `?completed=false` |
 | `priority` | `low`, `medium` or `high` | `?priority=high` |
 
-Filters can be combined (`?completed=false&priority=high`) and results stay newest first. Unknown parameters, repeated parameters and invalid values return `400`.
+Filters can be combined (`?completed=false&priority=high`) and results stay newest first. Unknown parameters, repeated parameters and invalid values (including empty ones such as `?completed=`) return `400`.
 
 ### Examples
 

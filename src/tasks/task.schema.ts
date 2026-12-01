@@ -25,14 +25,19 @@ export interface Task {
   updatedAt: string;
 }
 
+// A repeated query param (?a=1&a=2) arrives as an array. Check for a single
+// string first, so the error says what is actually wrong.
+const singleQueryValue = (name: string) =>
+  z.string({ error: `${name} must be given only once` });
+
 // Query values arrive as strings too. z.coerce.boolean() would turn "false"
 // into true (Boolean("false") === true), so accept only the exact strings.
 export const listTasksQuerySchema = z.strictObject({
-  completed: z
-    .enum(["true", "false"], { error: 'completed must be "true" or "false"' })
+  completed: singleQueryValue("completed")
+    .pipe(z.enum(["true", "false"], { error: 'completed must be "true" or "false"' }))
     .transform((value) => value === "true")
     .optional(),
-  priority: priority.optional(),
+  priority: singleQueryValue("priority").pipe(priority).optional(),
 });
 export type ListTasksFilters = z.infer<typeof listTasksQuerySchema>;
 

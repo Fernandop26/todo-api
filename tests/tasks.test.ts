@@ -142,8 +142,12 @@ describe("GET /tasks", () => {
       ["completed=yes", "completed", COMPLETED_MSG],
       ["completed=1", "completed", COMPLETED_MSG],
       ["completed=TRUE", "completed", COMPLETED_MSG],
+      ["completed=", "completed", COMPLETED_MSG], // empty is not "no filter"
       ["priority=urgent", "priority", PRIORITY_MSG],
-      ["priority=high&priority=low", "priority", PRIORITY_MSG], // arrives as an array
+      ["priority=", "priority", PRIORITY_MSG],
+      // Repeated params arrive as an array; say so even when the values are valid.
+      ["completed=true&completed=true", "completed", "completed must be given only once"],
+      ["priority=high&priority=low", "priority", "priority must be given only once"],
       ["prioridad=high", "", 'Unrecognized key: "prioridad"'], // typo is not ignored
     ])("responds 400 for ?%s", async (query, path, message) => {
       const res = await request(app).get(`/tasks?${query}`);
