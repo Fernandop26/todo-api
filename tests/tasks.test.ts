@@ -105,6 +105,12 @@ describe("GET /tasks/:id", () => {
     const res = await request(app).get(`/tasks/${id}`);
 
     expect(res.status).toBe(400);
+    expect(res.body).toEqual({
+      error: {
+        message: "Validation failed",
+        details: [{ path: "id", message: "id must be a positive integer" }],
+      },
+    });
   });
 });
 

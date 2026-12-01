@@ -25,8 +25,15 @@ export interface Task {
   updatedAt: string;
 }
 
+// One message for every way an id can be invalid ("abc", "0", "1.5"...):
+// zod's defaults leak internals such as "received NaN".
+const INVALID_ID = "id must be a positive integer";
+
 export const idParamSchema = z.object({
-  id: z.coerce.number().int().positive(),
+  id: z.coerce
+    .number({ error: INVALID_ID })
+    .int({ error: INVALID_ID })
+    .positive({ error: INVALID_ID }),
 });
 
 export const updateTaskSchema = z
