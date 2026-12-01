@@ -25,15 +25,18 @@ export interface Task {
   updatedAt: string;
 }
 
-// One message for every way an id can be invalid ("abc", "0", "1.5"...):
-// zod's defaults leak internals such as "received NaN".
-const INVALID_ID = "id must be a positive integer";
+// Route params always arrive as strings. Validate the string itself before
+// converting: Number() is too lenient ("1e3" → 1000, "0x10" → 16, " 7 " → 7).
+// Only plain decimal digits without leading zeros are accepted.
+const POSITIVE_INTEGER = /^[1-9]\d*$/;
 
 export const idParamSchema = z.object({
-  id: z.coerce
-    .number({ error: INVALID_ID })
-    .int({ error: INVALID_ID })
-    .positive({ error: INVALID_ID }),
+  id: z
+    .string()
+    .regex(POSITIVE_INTEGER, { error: "id must be a positive integer" })
+    .transform(Number)
+    // Above this, Number() loses precision and would point at another task.
+    .pipe(z.number().max(Number.MAX_SAFE_INTEGER, { error: "id is too large" })),
 });
 
 export const updateTaskSchema = z
