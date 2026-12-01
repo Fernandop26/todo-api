@@ -133,9 +133,11 @@ All errors share the same shape:
 }
 ```
 
+Each unknown field or query parameter gets its own detail, with `path` set to its name and `message` set to `"Unrecognized key"`.
+
 | Status | When |
 |---|---|
-| `400` | Invalid body, invalid id, or malformed JSON |
+| `400` | Invalid body, invalid id, invalid query parameter, or malformed JSON |
 | `404` | Unknown route or task not found |
 | `500` | Unexpected error (details are logged server-side only) |
 
