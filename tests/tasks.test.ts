@@ -82,6 +82,76 @@ describe("GET /tasks", () => {
       "first",
     ]);
   });
+
+  describe("filters", () => {
+    const titles = (res: request.Response) =>
+      res.body.map((t: { title: string }) => t.title);
+
+    // Created oldest → newest; "high done" is marked completed.
+    beforeEach(async () => {
+      await createTask({ title: "low pending", priority: "low" });
+      const done = await createTask({ title: "high done", priority: "high" });
+      await createTask({ title: "high pending", priority: "high" });
+      await request(app).patch(`/tasks/${done.id}`).send({ completed: true });
+    });
+
+    it("filters by completed=true", async () => {
+      const res = await request(app).get("/tasks?completed=true");
+
+      expect(res.status).toBe(200);
+      expect(titles(res)).toEqual(["high done"]);
+    });
+
+    it("filters by completed=false", async () => {
+      const res = await request(app).get("/tasks?completed=false");
+
+      expect(res.status).toBe(200);
+      expect(titles(res)).toEqual(["high pending", "low pending"]);
+    });
+
+    it("filters by priority", async () => {
+      const res = await request(app).get("/tasks?priority=high");
+
+      expect(res.status).toBe(200);
+      expect(titles(res)).toEqual(["high pending", "high done"]);
+    });
+
+    it("combines filters", async () => {
+      const res = await request(app).get("/tasks?completed=false&priority=high");
+
+      expect(res.status).toBe(200);
+      expect(titles(res)).toEqual(["high pending"]);
+    });
+
+    it("returns an empty list when nothing matches", async () => {
+      const res = await request(app).get("/tasks?completed=true&priority=low");
+
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual([]);
+    });
+  });
+
+  describe("invalid filters", () => {
+    const validationError = (path: string, message: string) => ({
+      error: { message: "Validation failed", details: [{ path, message }] },
+    });
+    const COMPLETED_MSG = 'completed must be "true" or "false"';
+    const PRIORITY_MSG = 'Invalid option: expected one of "low"|"medium"|"high"';
+
+    it.each([
+      ["completed=yes", "completed", COMPLETED_MSG],
+      ["completed=1", "completed", COMPLETED_MSG],
+      ["completed=TRUE", "completed", COMPLETED_MSG],
+      ["priority=urgent", "priority", PRIORITY_MSG],
+      ["priority=high&priority=low", "priority", PRIORITY_MSG], // arrives as an array
+      ["prioridad=high", "", 'Unrecognized key: "prioridad"'], // typo is not ignored
+    ])("responds 400 for ?%s", async (query, path, message) => {
+      const res = await request(app).get(`/tasks?${query}`);
+
+      expect(res.status).toBe(400);
+      expect(res.body).toEqual(validationError(path, message));
+    });
+  });
 });
 
 describe("GET /tasks/:id", () => {
