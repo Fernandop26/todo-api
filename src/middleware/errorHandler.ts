@@ -16,6 +16,8 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
         details: err.issues.flatMap((issue) =>
           // zod groups every unknown key into one issue with the object's
           // path (empty at the top level). Split it so each key is named.
+          // The message is replaced on purpose: zod's lists all keys at once.
+          // A custom strictObject error message would be overridden here too.
           issue.code === "unrecognized_keys"
             ? issue.keys.map((key) => ({
                 path: [...issue.path, key].join("."),

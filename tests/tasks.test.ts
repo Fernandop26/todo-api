@@ -363,6 +363,19 @@ describe("unknown keys", () => {
     expect(res.body).toEqual(unknownKeys("owner"));
   });
 
+  it("also reports the missing-field rule when a PATCH body has only unknown keys", async () => {
+    const created = await createTask();
+
+    const res = await request(app).patch(`/tasks/${created.id}`).send({ owner: "me" });
+
+    // Both are true: "owner" is unknown, and no valid field was provided.
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual([
+      { path: "owner", message: "Unrecognized key" },
+      { path: "", message: "At least one field must be provided" },
+    ]);
+  });
+
   it("names each unknown query parameter in GET /tasks", async () => {
     const res = await request(app).get("/tasks?prioridad=high&_=123");
 
