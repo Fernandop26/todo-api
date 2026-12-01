@@ -148,7 +148,7 @@ describe("GET /tasks", () => {
       // Repeated params arrive as an array; say so even when the values are valid.
       ["completed=true&completed=true", "completed", "completed must be given only once"],
       ["priority=high&priority=low", "priority", "priority must be given only once"],
-      ["prioridad=high", "", 'Unrecognized key: "prioridad"'], // typo is not ignored
+      ["prioridad=high", "prioridad", "Unrecognized key"], // typo is not ignored
     ])("responds 400 for ?%s", async (query, path, message) => {
       const res = await request(app).get(`/tasks?${query}`);
 
@@ -328,5 +328,58 @@ describe.each([
 
     expect(res.status).toBe(400);
     expect(res.body).toEqual(validationError("id is too large"));
+  });
+});
+
+// zod reports all unknown keys in one issue with an empty path. Each key gets
+// its own detail with a real path, so a client can tell which one to remove.
+describe("unknown keys", () => {
+  const unknownKeys = (...keys: string[]) => ({
+    error: {
+      message: "Validation failed",
+      details: keys.map((key) => ({ path: key, message: "Unrecognized key" })),
+    },
+  });
+
+  it("names each unknown field in a POST body", async () => {
+    const res = await request(app)
+      .post("/tasks")
+      .send({ title: "ok", owner: "me", tags: [] });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(unknownKeys("owner", "tags"));
+  });
+
+  it("names the unknown field in a PATCH body", async () => {
+    const created = await createTask();
+
+    // A valid field too, so only the unknown key is reported (a body with only
+    // unknown keys also fails the "at least one field" rule).
+    const res = await request(app)
+      .patch(`/tasks/${created.id}`)
+      .send({ completed: true, owner: "me" });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(unknownKeys("owner"));
+  });
+
+  it("also reports the missing-field rule when a PATCH body has only unknown keys", async () => {
+    const created = await createTask();
+
+    const res = await request(app).patch(`/tasks/${created.id}`).send({ owner: "me" });
+
+    // Both are true: "owner" is unknown, and no valid field was provided.
+    expect(res.status).toBe(400);
+    expect(res.body.error.details).toEqual([
+      { path: "owner", message: "Unrecognized key" },
+      { path: "", message: "At least one field must be provided" },
+    ]);
+  });
+
+  it("names each unknown query parameter in GET /tasks", async () => {
+    const res = await request(app).get("/tasks?prioridad=high&_=123");
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual(unknownKeys("prioridad", "_"));
   });
 });
