@@ -1,5 +1,11 @@
 import type { Db } from "../db.js";
-import type { CreateTaskInput, Priority, Task, UpdateTaskInput } from "./task.schema.js";
+import type {
+  CreateTaskInput,
+  ListTasksFilters,
+  Priority,
+  Task,
+  UpdateTaskInput,
+} from "./task.schema.js";
 
 /** Row shape as stored in SQLite (snake_case, 0/1 booleans). */
 interface TaskRow {
@@ -31,8 +37,16 @@ export function createTaskRepository(db: Db) {
      RETURNING *`,
   );
 
-  const selectAll = db.prepare<[], TaskRow>(
-    "SELECT * FROM tasks ORDER BY created_at DESC, id DESC",
+  // A NULL param disables its filter, so one static statement covers every
+  // combination. Values are always bound, never concatenated into the SQL.
+  const selectFiltered = db.prepare<
+    [{ completed: 0 | 1 | null; priority: Priority | null }],
+    TaskRow
+  >(
+    `SELECT * FROM tasks
+     WHERE (@completed IS NULL OR completed = @completed)
+       AND (@priority IS NULL OR priority = @priority)
+     ORDER BY created_at DESC, id DESC`,
   );
   const selectById = db.prepare<[number], TaskRow>("SELECT * FROM tasks WHERE id = ?");
 
@@ -49,8 +63,13 @@ export function createTaskRepository(db: Db) {
   const deleteRow = db.prepare<[number]>("DELETE FROM tasks WHERE id = ?");
 
   return {
-    list(): Task[] {
-      return selectAll.all().map(toTask);
+    list(filters: ListTasksFilters = {}): Task[] {
+      return selectFiltered
+        .all({
+          completed: filters.completed === undefined ? null : filters.completed ? 1 : 0,
+          priority: filters.priority ?? null,
+        })
+        .map(toTask);
     },
 
     findById(id: number): Task | undefined {

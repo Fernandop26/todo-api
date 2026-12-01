@@ -10,7 +10,7 @@ It is developed test-first and fully covered by integration tests.
 - Input validation with [zod](https://zod.dev): trimmed titles, length limits, unknown fields rejected
 - Consistent JSON error responses (`400`, `404`, `500`) that never leak internals
 - SQLite persistence with schema constraints (`CHECK`) as a second line of defense
-- 37 integration tests, each running against its own in-memory database
+- Integration tests for every endpoint and error case, each running against its own in-memory database
 
 ## Tech stack
 
@@ -72,7 +72,7 @@ npm run dev     # start in watch mode on http://localhost:3000
 |---|---|---|---|
 | `GET` | `/health` | Health check | `200` |
 | `POST` | `/tasks` | Create a task | `201` |
-| `GET` | `/tasks` | List tasks, newest first | `200` |
+| `GET` | `/tasks` | List tasks, newest first, with optional [filters](#filters-for-get-tasks) | `200` |
 | `GET` | `/tasks/:id` | Get a task | `200` |
 | `PATCH` | `/tasks/:id` | Partially update a task | `200` |
 | `DELETE` | `/tasks/:id` | Delete a task | `204` |
@@ -88,6 +88,15 @@ npm run dev     # start in watch mode on http://localhost:3000
 
 Unknown fields are rejected, and a `PATCH` body must contain at least one field.
 
+### Filters for `GET /tasks`
+
+| Query parameter | Values | Example |
+|---|---|---|
+| `completed` | `true` or `false` (exactly, lowercase) | `?completed=false` |
+| `priority` | `low`, `medium` or `high` | `?priority=high` |
+
+Filters can be combined (`?completed=false&priority=high`) and results stay newest first. Unknown parameters, repeated parameters and invalid values (including empty ones such as `?completed=`) return `400`.
+
 ### Examples
 
 ```bash
@@ -98,6 +107,9 @@ curl -X POST localhost:3000/tasks \
 
 # List
 curl localhost:3000/tasks
+
+# List pending high-priority tasks
+curl "localhost:3000/tasks?completed=false&priority=high"
 
 # Mark as completed
 curl -X PATCH localhost:3000/tasks/1 \
@@ -154,7 +166,7 @@ tests/                      # integration tests (Vitest + Supertest)
 
 ## Roadmap
 
-- Filtering and sorting (by `completed`, `priority`)
+- Sorting (by `createdAt`, `priority`)
 - Pagination for `GET /tasks`
 - Database migrations
 - Authentication (users own their tasks)
